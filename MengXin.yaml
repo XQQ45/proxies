@@ -2,6 +2,57 @@
 #https://github.com/blackmatrix7/ios_rule_script
 #分组 顺序 是 全局 里面的顺序  如果 全局没有  那么 排序 会优先在全局的上面
 
+# DNS
+dns:
+  enable: true                    # 内核自带的 DNS 模块解析
+  ipv6: false                     # 解析 IPv6（AAAA 记录）
+  # listen: 0.0.0.0:1053          # DNS 服务对外监听的端口 覆写场景不填，交给客户端
+  cache-algorithm: arc            # DNS 结果的缓存淘汰算法 缓存算法升级，重复查询命中更高
+  prefer-h3: false                # DoH 是否优先用 HTTP/3（QUIC） 官方:与 respect-rules 强烈不建议同用
+  use-hosts: true
+  use-system-hosts: true
+  respect-rules: true
+  enhanced-mode: fake-ip          # 应用问域名，内核不真实解析，直接丢给它一个 198.18.x.x 的假 IP；等应用拿假 IP 来连接时，内核再换回域名按规则分流——走代理就把域名带到代理远端解析。本地零解析、零污染、还最快。
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: blacklist  # 名单工作方式。blacklist（默认）= 名单内的给真实 IP，其余全部假 IP；whitelist 反过来
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "*.arpa"                     # 反向解析不走 fake-ip
+    - "time.*.com"                 # NTP 类
+    - "ntp.*.com"
+    - "+.msftconnecttest.com"      # Windows 网络检测
+    - "+.msftncsi.com"
+    - "+.market.xiaomi.com"        # 小米商店推送
+    - "localhost.ptlogin2.qq.com"  # QQ 登录检测
+  default-nameserver:              # 引导解析 DoH 域名本身(如 dns.google)
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:         # respect-rules 的配套,防鸡蛋问题
+    - https://120.53.53.53/dns-query
+    - https://223.5.5.5/dns-query
+  nameserver:
+    - https://120.53.53.53/dns-query
+    - https://223.5.5.5/dns-query
+  fallback:
+    - https://1.1.1.1/dns-query
+    - https://dns.google/dns-query
+  nameserver-policy:
+    "geosite:cn,private":
+      - https://120.53.53.53/dns-query
+      - https://223.5.5.5/dns-query
+    "geosite:geolocation-!cn":
+      - https://1.1.1.1/dns-query
+      - https://dns.google/dns-query
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 240.0.0.0/4
+      - 0.0.0.0/32
+      - 127.0.0.1/32
+      - 100.64.0.0/10
+
 
 proxy-groups:
 #分流分组
@@ -33,46 +84,26 @@ proxy-groups:
   - {name: 🇵🇭 菲律宾(PH), type: url-test, include-all: true, interval: 180,  filter: "(?i)Philippines|菲律宾|PH"}
   - {name: 🇦🇷 阿根廷(AR), type: url-test, include-all: true, interval: 180,  filter: "(?i)Argentina|阿根廷|AR"}
   - {name: 🔞 Hanime, type: url-test, include-all: true, interval: 180,  filter: "^(?!.*?((?i)日|东京|Tokyo|韩|jp|kr|到期|过期|时间|流量|套餐|地址|网址|邀请|电报|tg|频道|群组|http|官网|剩余|剩下|下次|更新|不能|直接|国内|重置|回国|春川|Chuncheon|Japan|Korea|Seoul|首尔|Osaka|大阪|埼玉|自建|未知|等待|等候|挂|恢复|注册|重新|订阅|分享|网站|破解|arm))"}
-  - {name: 🚫 GFW, type: url-test, include-all: true, interval: 180,  filter: "^(?!.*?((?i)CN|HK|香港|HongKong|Macao|澳门|台湾|Taiwan|TW|彰化|新北|到期|过期|时间|流量|套餐|地址|网址|邀请|电报|TG|tg|频道|群组|http|HTTP|官网|剩余|剩下|下次|更新|不能|直接|国内|重置|回国|自建|未知|等待|等候|挂|恢复|注册|重新|订阅|分享|网站|破解|arm|ARM))"}
   - {name: 🎯 全球直连,  type: select, proxies: [DIRECT]}
   - {name: 🐟 漏网之鱼,  type: select, proxies: [🔰 策略选择]}
   - {name: 🛑 Error,  type: select, proxies: [REJECT]}
-  - {name: GLOBAL,  type: select,include-all: true, proxies: [🔰 策略选择,🚀 萌新节点,♻️ Auto select,🔯 斗转星移,⚖️ 下载专属-轮询,⚖️ 负载均衡-散列,⚡ 东风中转,💬 Chat_GPT,🌐 部分地区,🇦🇷 阿根廷(AR),🇦🇺 澳大利亚(AU),🇨🇦 加拿大(CA),🇩🇪 德国(DE),🇫🇷 法国(FR),🇬🇧 英国(GB),🇭🇰 港澳台,🇮🇳 印度(IN),🇯🇵 日本(JP),🇰🇭 柬埔寨(KH),🇰🇷 韩国(KR),🇳🇱 荷兰(NL),🇵🇭 菲律宾(PH),🇷🇺 俄罗斯(RU),🇸🇬 新加坡(SG),🇹🇷 土耳其(TR),🇹🇭 泰国(TH),🇺🇸 美国(US),🛑 Error,🔞 Hanime,🚫 GFW,🎯 全球直连,🐟 漏网之鱼]}
+  - {name: GLOBAL,  type: select,include-all: true, proxies: [🔰 策略选择,🚀 萌新节点,♻️ Auto select,🔯 斗转星移,⚖️ 下载专属-轮询,⚖️ 负载均衡-散列,⚡ 东风中转,💬 Chat_GPT,🌐 部分地区,🇦🇷 阿根廷(AR),🇦🇺 澳大利亚(AU),🇨🇦 加拿大(CA),🇩🇪 德国(DE),🇫🇷 法国(FR),🇬🇧 英国(GB),🇭🇰 港澳台,🇮🇳 印度(IN),🇯🇵 日本(JP),🇰🇭 柬埔寨(KH),🇰🇷 韩国(KR),🇳🇱 荷兰(NL),🇵🇭 菲律宾(PH),🇷🇺 俄罗斯(RU),🇸🇬 新加坡(SG),🇹🇷 土耳其(TR),🇹🇭 泰国(TH),🇺🇸 美国(US),🛑 Error,🔞 Hanime,🎯 全球直连,🐟 漏网之鱼]}
 
 
 # 分流规则 
 rule-providers:
-    AdRule: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/proxies/rule/AdRule.list ,  path: ./ruleset/AdRule.txt }
-    Hijacking: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Hijacking/Hijacking.yaml , path: ./ruleset/Hijacking.yaml }
-    Hanime: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/clash-proxies/rule/Hanime.list ,  path: ./ruleset/Hanime.txt }
-    GFW: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/proxies/refs/heads/rule/MXGFW.list ,  path: ./ruleset/MXGFW.txt }
-    TencentVideo: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/TencentVideo/TencentVideo.yaml , path: ./ruleset/TencentVideo.yaml }
-    BiliBili: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/BiliBili/BiliBili.yaml , path: ./ruleset/BiliBili.yaml }
-    CCTV: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/CCTV/CCTV.yaml , path: ./ruleset/CCTV.yaml }
-    DouYin: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/DouYin/DouYin.yaml ,path: ./ruleset/DouYin.yaml }
-    ChinaMedia: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/ChinaMedia/ChinaMedia.yaml , path: ./ruleset/ChinaMedia.yaml }
-    IPTV: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/IPTVMainland/IPTVMainland.yaml , path: ./ruleset/IPTV.yaml }
-    AppStore: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/AppStore/AppStore.yaml , path: ./ruleset/AppStore.yaml }
-    iCloud: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/iCloud/iCloud.yaml , path: ./ruleset/iCloud.yaml  }
-    TestFlight: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/TestFlight/TestFlight.yaml , path: ./ruleset/TestFlight.yaml }
-    Apple: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Apple/Apple.yaml , path: ./ruleset/Apple.yaml }
-    Alibaba: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Alibaba/Alibaba.yaml ,path: ./ruleset/Alibaba.yaml }
-    Huawei: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Huawei/Huawei.yaml , path: ./ruleset/Huawei.yaml }
-    NetEase: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/NetEase/NetEase.yaml , path: ./ruleset/NetEase.yaml }
-    China: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/China/China.yaml , path: ./ruleset/China.yaml }
-    ChinaIP: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/ChinaIPs/ChinaIPs_Classical.yaml , path: ./ruleset/ChinaIP.yaml }
-    Direct: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Direct/Direct.yaml ,  path: ./ruleset/Direct.yaml }
-    Lan: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Lan/Lan.yaml , path: ./ruleset/Lan.yaml }
-    DRct: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/clash-proxies/rule/Direct.list ,  path: ./ruleset/DRct.txt }
-    Microsoft: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Microsoft/Microsoft.yaml , path: ./ruleset/Microsoft.yaml }
-    Google: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Google/Google.yaml , path: ./ruleset/Google.yaml }
-    GitHub: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/GitHub/GitHub.yaml , path: ./ruleset/GitHub.yaml }
-    OneDrive: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/OneDrive/OneDrive.yaml , path: ./ruleset/OneDrive.yaml }
-    GlobalMedia: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/GlobalMedia/GlobalMedia.yaml , path: ./ruleset/GlobalMedia.yaml }
-    Steam: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Steam/Steam.yaml ,  path: ./ruleset/Steam.yaml }
-    Epic: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Epic/Epic.yaml ,  path: ./ruleset/Epic.yaml }
-    Global: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Global/Global.yaml , path: ./ruleset/Global.yaml }
-    Proxy: { behavior: classical, interval: 86400, format: yaml, type: http, url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/Proxy/Proxy.yaml ,  path: ./ruleset/Proxy.yaml }
+    AdRule: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/AdvertisingLite/AdvertisingLite.list ,  path: ./ruleset/AdvertisingLite.yaml }
+    Hijacking: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/Hijacking/Hijacking.list , path: ./ruleset/Hijacking.yaml }
+    Hanime: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/clash-proxies/rule/Hanime.list ,  path: ./ruleset/Hanime.yaml }
+    Direct: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/Direct/Direct.list , path: ./ruleset/Direct.yaml }
+    Lan: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/Lan/Lan.list , path: ./ruleset/Lan.yaml }
+    ChinaMedia: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/ChinaMedia/ChinaMedia.list , path: ./ruleset/ChinaMedia.yaml }
+    China: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/China/China.list ,path: ./ruleset/China.yaml }
+    ChinaIPs: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/ChinaIPs/ChinaIPs.list , path: ./ruleset/ChinaIPs.yaml }
+    GlobalMedia: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/GlobalMedia/GlobalMedia.list , path: ./ruleset/GlobalMedia.yaml }
+    Game: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/Game/Game.list , path: ./ruleset/Game.yaml }
+    Proxy: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/Proxy/Proxy.list , path: ./ruleset/Proxy.yaml  }
+    Global: { behavior: classical, interval: 86400, format: text, type: http, url: https://raw.githubusercontent.com/XQQ45/ios_rule_script/refs/heads/master/rule/Clash/Global/Global.list , path: ./ruleset/Global.yaml }
 
 
 # 分流Policy   规则  分组
@@ -81,34 +112,15 @@ rules:
   - RULE-SET,AdRule,🛑 Error
   - RULE-SET,Hijacking,🛑 Error
   - RULE-SET,Hanime,🔞 Hanime
-  - RULE-SET,GFW,🚫 GFW
-  - RULE-SET,DRct,🎯 全球直连
-  - RULE-SET,Lan,🎯 全球直连
   - RULE-SET,Direct,🎯 全球直连
-  - RULE-SET,China,🎯 全球直连
-  - RULE-SET,ChinaIP,🎯 全球直连
-  - RULE-SET,TencentVideo,🎯 全球直连
-  - RULE-SET,BiliBili,🎯 全球直连
-  - RULE-SET,CCTV,🎯 全球直连
-  - RULE-SET,DouYin,🎯 全球直连
+  - RULE-SET,Lan,🎯 全球直连
   - RULE-SET,ChinaMedia,🎯 全球直连
-  - RULE-SET,IPTV,🎯 全球直连
-  - RULE-SET,AppStore,🎯 全球直连
-  - RULE-SET,iCloud,🎯 全球直连
-  - RULE-SET,TestFlight,🎯 全球直连
-  - RULE-SET,Apple,🎯 全球直连
-  - RULE-SET,Alibaba,🎯 全球直连
-  - RULE-SET,Huawei,🎯 全球直连
-  - RULE-SET,NetEase,🎯 全球直连
+  - RULE-SET,China,🎯 全球直连
+  - RULE-SET,ChinaIPs,🎯 全球直连
+  - GEOIP,CN,🎯 全球直连
+  - RULE-SET,GlobalMedia,🔰 策略选择
+  - RULE-SET,Game,🔰 策略选择
   - RULE-SET,Proxy,🔰 策略选择
   - RULE-SET,Global,🔰 策略选择
-  - RULE-SET,Microsoft,🔰 策略选择
-  - RULE-SET,Google,🔰 策略选择
-  - RULE-SET,GitHub,🔰 策略选择
-  - RULE-SET,OneDrive,🔰 策略选择
-  - RULE-SET,GlobalMedia,🔰 策略选择
-  - RULE-SET,Steam,🔰 策略选择
-  - RULE-SET,Epic,🔰 策略选择
-  - GEOIP,CN,🎯 全球直连
   - MATCH,🐟 漏网之鱼
 
